@@ -1,0 +1,131 @@
+name: customs-risk
+
+services:
+
+  # AI SERVICE
+  ai-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: customs-risk-api:1.0
+    container_name: ai-service
+
+    ports:
+      - "${API_PORT:-8000}:8000"
+
+    environment:
+      - UVICORN_WORKERS=${UVICORN_WORKERS:-2}
+      - CONFIG_NAME=${CONFIG_NAME:-C1}
+
+    # CPU and memory limits
+    cpus: ${CPU_LIMIT:-1}
+    cpuset: "${CPUSET:-0}"
+    mem_limit: ${MEM_LIMIT:-2g}
+    memswap_limit: ${MEM_LIMIT:-2g}
+
+    labels:
+      - "experiment.config=${CONFIG_NAME:-C1}"
+
+    networks:
+      - backend
+
+    restart: unless-stopped
+
+  # CONTAINER MONITORING
+  cadvisor:
+    # v0.49.1 used Docker API 1.41, rejected by Docker Engine 29 (min 1.44)
+    image: ghcr.io/google/cadvisor:v0.61.1
+    container_name: cadvisor
+    privileged: true
+
+    # Why these options: once v0.61.1 could talk to Docker 29, it tracked every
+    # container on the VM (incl. other projects) with all metric families and
+    # scanned each container's disk usage (5-14 s each): it was OOM-killed under
+    # mem_limit 256m within ~40 s. We only collect what the experiments need:
+    #   cpu       -> container_cpu_usage_seconds_total + CFS throttling
+    #   memory    -> container_memory_working_set_bytes (and usage/limits)
+    #   oom_event -> container_oom_events_total (memory saturation tests)
+    # --docker_only drops raw non-Docker cgroups; housekeeping every 5s matches
+    # Prometheus' scrape_interval; only the experiment.config label is kept.
+    command:
+      - --docker_only=true
+      - --enable_metrics=cpu,memory,oom_event
+      - --housekeeping_interval=5s
+      - --store_container_labels=false
+      - --whitelisted_container_labels=experiment.config
+
+    ports:
+      - "${CADVISOR_PORT:-8080}:8080"
+
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+
+    # Monitoring pinned to cores 2-3 so it never competes with ai-service
+    # (cpuset 0 or 0,1), and no swap: memswap_limit = mem_limit
+    cpus: 0.5
+    cpuset: "2,3"
+    mem_limit: 256m
+    memswap_limit: 256m
+
+    networks:
+      - backend
+
+  # METRICS COLLECTION
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: prometheus
+
+    ports:
+      - "${PROM_PORT:-9090}:9090"
+
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+
+    # Monitoring pinned to cores 2-3 so it never competes with ai-service
+    # (cpuset 0 or 0,1), and no swap: memswap_limit = mem_limit
+    cpus: 0.5
+    cpuset: "2,3"
+    mem_limit: 512m
+    memswap_limit: 512m
+
+    networks:
+      - backend
+
+  # METRICS VISUALIZATION
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: grafana
+
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+
+    # Monitoring pinned to cores 2-3 so it never competes with ai-service
+    # (cpuset 0 or 0,1), and no swap: memswap_limit = mem_limit
+    cpus: 0.5
+    cpuset: "2,3"
+    mem_limit: 256m
+    memswap_limit: 256m
+
+    networks:
+      - backend
+
+networks:
+  backend:
+    driver: bridge
+
+volumes:
+  prometheus-data:
+  grafana-data:
