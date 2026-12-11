@@ -1,0 +1,20 @@
+{
+    "model": "Random Forest Balanced (Fixed)",
+    "threshold": 0.25,
+    "accuracy": 0.8063888888888889,
+    "precision": 0.5388098318240621,
+    "recall": 0.7147147147147147,
+    "f1_score": 0.6144200626959248,
+    "roc_auc": 0.8546571215717514,
+    "average_precision": 0.6923865821757509,
+    "confusion_matrix": [
+        [
+            7043,
+            1426
+        ],
+        [
+            665,
+            1666
+        ]
+    ]
+}

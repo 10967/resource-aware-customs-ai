@@ -1,0 +1,329 @@
+# CONTEXTE DE CONTINUITÉ — PROJET RESOURCE-AWARE CUSTOMS AI
+
+Je travaille sur un projet académique en équipe de quatre personnes : Radwa, Malak (moi), Oumaima et Fatiha.
+
+Je souhaite que tu reprennes exactement là où nous nous sommes arrêtés, sans recommencer le projet depuis le début.
+
+## 1. Objectif du projet
+
+**Titre : Resource-Aware AI Infrastructure for Customs Risk Analysis**
+
+L'objectif est de développer une infrastructure intelligente capable de :
+- Prédire le niveau de risque d'une déclaration douanière à l'aide du Machine Learning.
+- Exposer le modèle à travers une API FastAPI.
+- Étudier l'influence des ressources allouées (CPU et RAM) sur les performances de l'inférence.
+- Mesurer la latence, le débit (throughput), l'utilisation des ressources et la stabilité du service.
+- Comparer les performances dans différentes configurations de ressources.
+
+Stack technique prévue :
+- Python, Scikit-learn
+- FastAPI
+- Docker
+- Prometheus
+- Grafana
+- cAdvisor
+- Locust
+
+## 2. Répartition du travail
+
+- **Radwa :** dataset, préparation des données, entraînement et sauvegarde du modèle ML.
+- **Malak (moi) :** développement backend, API FastAPI, intégration du modèle et service d'inférence.
+- **Oumaima :** Docker, conteneurisation et gestion des ressources CPU/RAM.
+- **Fatiha :** tests de charge avec Locust, benchmarking et analyse des performances.
+
+Nous travaillons sur un repository GitHub commun. L'architecture doit permettre à chacune de travailler indépendamment, avec un minimum de conflits.
+
+## 3. Mon environnement
+
+- Système : Windows.
+- Terminal : CMD / PowerShell.
+- Répertoire du projet :
+
+`C:\Users\malak\resource-aware-customs-ai`
+
+- Environnement virtuel Python : `.venv`
+- Pour exécuter les tests, utiliser :
+
+`python -m pytest -v`
+
+Ne pas utiliser `cpython -m pytest`.
+
+## 4. Architecture backend actuelle
+
+```text
+resource-aware-customs-ai/
+│
+├── api/
+│   ├── __init__.py
+│   ├── app/
+│   │   ├── __init__.py
+│   │   ├── main.py
+│   │   ├── schemas.py
+│   │   ├── routes/
+│   │   │   ├── __init__.py
+│   │   │   ├── health.py
+│   │   │   └── predict.py
+│   │   └── services/
+│   │       ├── __init__.py
+│   │       └── inference.py
+│   │
+│   └── tests/
+│       └── test_api.py
+│
+├── .venv/
+└── ...
+```
+
+## 5. Code actuellement implémenté
+
+### api/app/main.py
+
+```python
+from fastapi import FastAPI
+from api.app.routes.health import router as health_router
+from api.app.routes.predict import router as predict_router
+
+app = FastAPI(
+    title="Customs Risk Analysis API",
+    description="REST API for customs risk prediction",
+    version="1.0.0"
+)
+
+app.include_router(health_router)
+app.include_router(predict_router)
+
+
+@app.get("/")
+def root():
+    return {
+        "message": "Customs Risk Analysis API is running"
+    }
+```
+
+### api/app/schemas.py
+
+```python
+from pydantic import BaseModel, Field
+
+
+class PredictionRequest(BaseModel):
+    """
+    Temporary request schema.
+    The final features will be aligned with Radwa's ML model.
+    """
+
+    sample_id: str = Field(
+        ...,
+        description="Identifier of the customs declaration"
+    )
+
+    # Temporary input for API development.
+    # Replace with the actual model features later.
+    input_data: dict = Field(
+        ...,
+        description="Input features for the risk prediction model"
+    )
+
+
+class PredictionResponse(BaseModel):
+    sample_id: str
+    risk_class: str
+    risk_probability: float = Field(ge=0.0, le=1.0)
+    inference_time_ms: float = Field(ge=0.0)
+```
+
+### api/app/services/inference.py
+
+```python
+import time
+
+
+def run_inference(input_data: dict) -> dict:
+    """
+    Temporary mock inference service.
+    This implementation will be replaced by Radwa's trained ML model.
+    """
+
+    start_time = time.perf_counter()
+
+    # Temporary simulated prediction.
+    risk_class = "medium"
+    risk_probability = 0.50
+
+    inference_time_ms = (time.perf_counter() - start_time) * 1000
+
+    return {
+        "risk_class": risk_class,
+        "risk_probability": risk_probability,
+        "inference_time_ms": inference_time_ms
+    }
+```
+
+### api/app/routes/predict.py
+
+```python
+from fastapi import APIRouter
+
+from api.app.schemas import PredictionRequest, PredictionResponse
+from api.app.services.inference import run_inference
+
+router = APIRouter()
+
+
+@router.post(
+    "/predict",
+    response_model=PredictionResponse,
+    tags=["Predictions"]
+)
+def predict(request: PredictionRequest):
+    """
+    Predict the customs risk for a given declaration.
+    """
+
+    result = run_inference(request.input_data)
+
+    return PredictionResponse(
+        sample_id=request.sample_id,
+        **result
+    )
+```
+
+### api/tests/test_api.py
+
+```python
+from fastapi.testclient import TestClient
+
+from api.app.main import app
+
+client = TestClient(app)
+
+
+def test_health_endpoint():
+    response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "healthy"
+
+
+def test_predict_endpoint():
+    payload = {
+        "sample_id": "DECL-001",
+        "input_data": {
+            "declared_value": 15000,
+            "weight": 250,
+            "quantity": 100
+        }
+    }
+
+    response = client.post("/predict", json=payload)
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["sample_id"] == "DECL-001"
+    assert data["risk_class"] == "medium"
+    assert data["risk_probability"] == 0.5
+    assert data["inference_time_ms"] >= 0
+
+
+def test_predict_validation_error():
+    payload = {
+        "sample_id": "DECL-002"
+    }
+
+    response = client.post("/predict", json=payload)
+
+    assert response.status_code == 422
+```
+
+## 6. État actuel
+
+- L'API FastAPI fonctionne.
+- La route `/predict` répond correctement.
+- La route `/health` est implémentée.
+- La documentation Swagger est accessible via `/docs`.
+- Le test de prédiction utilise actuellement une simulation (mock), pas encore le vrai modèle ML.
+- La réponse de prédiction testée contient notamment :
+  - `sample_id`
+  - `risk_class`
+  - `risk_probability`
+  - `inference_time_ms`
+
+Attention : les résultats actuels (`medium`, `0.5`) sont des valeurs simulées. Ils ne représentent pas les performances d'un véritable modèle.
+
+## 7. Décision importante concernant la suite du développement
+
+Radwa n'a pas encore finalisé et transmis son modèle ML.
+
+Je ne veux donc PAS passer mon temps à modifier le schéma de prédiction ou le service d'inférence temporaire pour ensuite devoir les réécrire lorsque je recevrai son modèle.
+
+Je veux continuer à développer les fonctionnalités backend indépendantes de cette intégration.
+
+La prochaine fonctionnalité prévue est **l'instrumentation Prometheus de l'API FastAPI**.
+
+Elle doit permettre de mesurer :
+- Le nombre total de requêtes HTTP.
+- La durée des requêtes HTTP.
+- Le nombre de requêtes en erreur.
+- Éventuellement la durée d'inférence, sans rendre nécessaire une refonte du service actuel.
+
+Nous souhaitons notamment exposer une route :
+
+`GET /metrics`
+
+Cette route sera ensuite consommée par Prometheus, puis les métriques pourront être visualisées dans Grafana.
+
+Il faudra éviter de compter les appels à `/metrics` eux-mêmes dans les statistiques HTTP afin de ne pas fausser les mesures.
+
+## 8. Consignes impératives pour ton accompagnement
+
+Je suis en train d'apprendre et de construire réellement le projet. Je veux comprendre ce que je fais, pas seulement copier du code.
+
+Respecte les règles suivantes :
+
+1. Avance étape par étape, dans un ordre logique.
+2. Explique l'objectif de chaque fonctionnalité avant de proposer son implémentation.
+3. Donne-moi le chemin exact du fichier à créer ou modifier.
+4. Donne-moi le code complet du fichier lorsque c'est nécessaire.
+5. Explique les nouvelles bibliothèques et les composants techniques.
+6. Donne les commandes adaptées à Windows CMD/PowerShell.
+7. Après chaque étape, indique comment vérifier que cela fonctionne.
+8. Ne suppose jamais qu'une commande ou un test a réussi sans que je te le confirme.
+9. Ne modifie pas inutilement le code déjà fonctionnel.
+10. Préserve une architecture modulaire, propre et maintenable.
+11. Pense à la collaboration GitHub et à la séparation des responsabilités entre les quatre membres.
+12. Ne développe pas à la place de Radwa la partie entraînement ML tant que son travail n'est pas disponible.
+13. Distingue clairement les fonctionnalités réellement implémentées des simulations temporaires.
+14. Lorsque plusieurs solutions existent, explique brièvement les différences et recommande celle qui convient à notre architecture.
+
+Je préfère une approche d'ingénierie progressive, avec des explications techniques accessibles mais sérieuses, afin de pouvoir défendre les choix d'architecture dans le rapport et devant le jury.
+
+## 9. Point de reprise exact
+
+Nous avons décidé de commencer par l'intégration de Prometheus dans le backend FastAPI.
+
+Reprends à partir de cette étape. Commence par me présenter l'architecture de cette instrumentation, les fichiers à créer ou modifier et leur rôle. Ensuite, accompagne-moi dans l'implémentation, sans modifier prématurément les schémas ou le service d'inférence.
+
+Parfait ! Nous validons donc cette étape.
+Instrumentation Prometheus validée
+État actuel du backend
+- [x] API FastAPI opérationnelle.
+- [x] Endpoint /health.
+- [x] Endpoint /predict (mock temporaire).
+- [x] Validation des entrées.
+- [x] Endpoint /metrics.
+- [x] Compteur des requêtes HTTP.
+- [x] Compteur des erreurs HTTP.
+- [x] Mesure de la latence HTTP.
+- [x] Mesure de la durée d'inférence.
+- [x] Tests de validation et de monitoring réussis.
+Prochaine étape : robustesse et gestion des erreurs
+Nous allons maintenant vérifier que l'API réagit correctement lorsque :
+1. Le service d'inférence rencontre une exception.
+2. Les données reçues sont incorrectes ou incomplètes.
+3. Une route inexistante est appelée.
+4. Le service devient temporairement indisponible.
+Nous ajouterons des tests pour chaque cas, sans modifier inutilement le fonctionnement actuel.
+
+On commence par tester la gestion des exceptions d'inférence, puis on renforcera le code si nécessaire.

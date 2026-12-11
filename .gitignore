@@ -18,4 +18,5 @@ venv/
 
 # IDE
 .vscode/
-.idea/
+.idea/models/model.joblib
+*.tar
