@@ -1,16 +1,34 @@
+import logging
 import time
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 
 from api.app.routes.health import router as health_router
 from api.app.routes.predict import router as predict_router
 from api.app.routes.metrics import router as metrics_router
+from api.app.services.inference import (
+    load_model_package,
+    ModelNotReadyError,
+)
 
 from api.app.monitoring.metrics import (
     HTTP_REQUESTS,
     HTTP_REQUEST_ERRORS,
     HTTP_REQUEST_DURATION
 )
+
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    try:
+        load_model_package()
+    except ModelNotReadyError as exc:
+        logger.error("Model unavailable during startup: %s", exc)
+
+    yield
 
 
 app = FastAPI(
@@ -19,7 +37,8 @@ app = FastAPI(
         "Machine Learning API for customs risk prediction "
         "with resource-aware performance monitoring."
     ),
-    version="2.0.0"
+    version="2.0.0",
+    lifespan=lifespan,
 )
 
 
