@@ -1,5 +1,6 @@
-# Build context: repository root (see docker-compose.yml), so that the real
-# api/ and ml/model.joblib can be copied once they are merged.
+# MOCK API image (default, SERVICE_IMAGE=mock). The real API (api/ +
+# models/model.joblib) is built by Dockerfile.real with the same settings.
+# Build context: repository root (see compose.images.yml).
 # Ignore rules: infrastructure/Dockerfile.dockerignore.
 
 FROM python:3.11-slim
@@ -21,9 +22,7 @@ COPY infrastructure/mock-api/requirements.txt .
 
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy application files
-# MOCK (current). Real service, once merged: copy api/ and ml/model.joblib
-# instead, and start api.main:app below.
+# Copy application files (mock only; the real API is in Dockerfile.real)
 COPY infrastructure/mock-api/ .
 
 # Create a non-root user

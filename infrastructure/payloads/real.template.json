@@ -1,0 +1,21 @@
+{
+  "sample_id": "TO_FILL",
+  "input_data": {
+    "Office ID": "TO_FILL (categorical, integer code)",
+    "Import Type": "TO_FILL (categorical, integer code)",
+    "Import Use": "TO_FILL (categorical, integer code)",
+    "Payment Type": "TO_FILL (categorical, integer code)",
+    "Mode of Transport": "TO_FILL (categorical, integer code)",
+    "HS6 Code": "TO_FILL (categorical, integer code)",
+    "Country of Departure": "TO_FILL (categorical, 2-letter code)",
+    "Country of Origin": "TO_FILL (categorical, 2-letter code)",
+    "Tax Rate": "TO_FILL (numeric)",
+    "Tax Type": "TO_FILL (categorical, text code)",
+    "Country of Origin Indicator": "TO_FILL (categorical, text code)",
+    "Net Mass": "TO_FILL (numeric)",
+    "Item Price": "TO_FILL (numeric)",
+    "Year": "TO_FILL (numeric)",
+    "Month": "TO_FILL (numeric)",
+    "Day": "TO_FILL (numeric)"
+  }
+}

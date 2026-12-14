@@ -2,8 +2,8 @@
 # under groupname="ai-service" (Uvicorn master; worker processes are counted
 # with it because process-exporter tracks children by default).
 # The match is restricted to the Uvicorn instance serving port 8000, so no
-# other Uvicorn process of the guest is counted. Valid for main:app (mock) and
-# api.main:app (real API).
+# other Uvicorn process of the guest is counted. Valid for main:app (mock,
+# g7-ai.service) and api.app.main:app (real API, g7-ai-real.service).
 # Used by the dashboard row "VM arm" (namedprocess_namegroup_* metrics).
 
 process_names:

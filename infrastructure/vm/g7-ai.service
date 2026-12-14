@@ -1,13 +1,14 @@
 # AI service for the VM arm (Ubuntu guest). Installed by setup_vm.sh into
 # /etc/systemd/system/. Same code, same Python minor version (3.11) and same
 # number of workers (2) as the container arm.
-# MOCK: runs infrastructure/mock-api. When the real API is merged, change
-# WorkingDirectory and the module path (api.main:app); keep --workers 2.
+# MOCK (default): runs infrastructure/mock-api. The real API has its own unit,
+# g7-ai-real.service (setup_vm.sh with SERVICE_IMAGE=real).
 
 [Unit]
 Description=G7 AI service (mock API)
 After=network-online.target
 Wants=network-online.target
+Conflicts=g7-ai-real.service
 
 [Service]
 Type=exec

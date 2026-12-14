@@ -33,9 +33,20 @@ docker restart "$C" > /dev/null
 
 echo ">> Waiting for the API to be healthy..."
 
+# Up = /health answers 200 and, when the API reports a model status (real
+# API), the model is loaded again after the restart
+api_ready() {
+    local body
+    body=$(curl -fs --max-time 30 "http://localhost:${API_PORT}/health") || return 1
+    case "$body" in
+        *'"model_status"'*) [[ "$body" =~ \"model_status\":\ *\"loaded\" ]] ;;
+        *) return 0 ;;
+    esac
+}
+
 for i in $(seq 1 30); do
 
-    if curl -fs "http://localhost:${API_PORT}/health" > /dev/null; then
+    if api_ready; then
         echo ">> API is up"
         break
     fi

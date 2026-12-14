@@ -53,14 +53,41 @@ These versions are pinned in the repository files (source in brackets).
 | C3 | | | | |
 | C4 | | | | |
 
-## Model (ML owner)
+## Real API image (`infrastructure/Dockerfile.real`)
+
+Run-time packages are the pinned root `requirements.txt` minus
+`infrastructure/dev-packages.txt` (installed with `--no-deps`, then `pip check`).
+
+| Component | Version (source: `requirements.txt`) |
+|---|---|
+| Python base image | `python:3.11-slim` |
+| scikit-learn / joblib / numpy / pandas / scipy | 1.6.1 / 1.6.0 / 2.2.6 / 2.2.3 / 1.15.3 |
+| FastAPI / Uvicorn / prometheus_client | 0.162.5 / 0.54.0 / 0.26.0 |
+
+## Model (`models/model.joblib`)
+
+Distributed with Git LFS; copied from PC to PC, never re-downloaded on each PC
+(README section 15). `contract_check.sh` (`MODEL_FILE=`) and
+`vm/setup_vm.sh` read the reference SHA-256 from the row below: keep exactly
+one 64-hex value on it.
 
 | Item | Value |
 |---|---|
-| scikit-learn version used to save `ml/model.joblib` | |
-| joblib version | |
-| Size of `ml/model.joblib` (bytes) | |
+| Size of `models/model.joblib` (bytes) | 265932506 |
+| SHA-256 of `models/model.joblib` | 5454e2fee1f09c67ec5945c2bcef43c5fb55ce03ef1ca8c7c8d333b60f2a6d29 |
+| Training environment (`models/versions.json`) | Python 3.13.18, scikit-learn 1.6.1, joblib 1.6.0, pandas 2.2.3, numpy 2.4.6 |
+| Load test under the serving versions | loads under Python 3.11.15 with the `requirements.txt` versions (numpy 2.2.6), no version warning |
 
+### SHA-256 check per PC and VM
 
-models/model.joblib : 265 932 506 octets
-SHA-256 : 5454e2fee1f09c67ec5945c2bcef43c5fb55ce03ef1ca8c7c8d333b60f2a6d29
+Run on every service PC and in every VM before a session
+(`sha256sum models/model.joblib`, or `Get-FileHash models\model.joblib` in PowerShell).
+
+| Machine | SHA-256 matches (yes / no) | Date |
+|---|---|---|
+| PC1 | | |
+| PC2 | | |
+| PC3 | | |
+| PC4 | | |
+| PC1 VM | | |
+| PC3 VM | | |

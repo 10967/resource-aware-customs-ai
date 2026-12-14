@@ -11,6 +11,13 @@
 #   none  -> ai-service + cAdvisor only (Prometheus/Grafana run on the observer;
 #            local ones are stopped). Set PROM=<observer url> to also check
 #            the observer's targets from here.
+#
+# SERVICE_IMAGE [mock]:
+#   mock -> mock API (infrastructure/Dockerfile)
+#   real -> backend api/ + models/model.joblib (infrastructure/Dockerfile.real);
+#           the API counts as up only once /health reports the model loaded.
+#
+# Requires infrastructure/.env (cp .env.example .env): Grafana password.
 
 set -euo pipefail
 
@@ -22,6 +29,17 @@ case "$MONITORING" in
     local|none) ;;
     *) echo "MONITORING must be 'local' or 'none' (got '${MONITORING}')" >&2; exit 1 ;;
 esac
+
+export SERVICE_IMAGE="${SERVICE_IMAGE:-mock}"
+case "$SERVICE_IMAGE" in
+    mock|real) ;;
+    *) echo "SERVICE_IMAGE must be 'mock' or 'real' (got '${SERVICE_IMAGE}')" >&2; exit 1 ;;
+esac
+
+[ -f .env ] || {
+    echo "infrastructure/.env is missing: cp .env.example .env, then set GRAFANA_ADMIN_PASSWORD" >&2
+    exit 1
+}
 
 # Ports read by docker-compose.yml and by the checks below
 export API_PORT="${API_PORT:-8000}"
@@ -41,26 +59,40 @@ ENV_FILE="configs/${CFG}.env"
     exit 1
 }
 
-echo ">> Deploying configuration ${CFG^^} (monitoring: ${MONITORING})"
+echo ">> Deploying configuration ${CFG^^} (image: ${SERVICE_IMAGE}, monitoring: ${MONITORING})"
 echo ">> Ports: API=${API_PORT} Prometheus=${PROM_PORT} Grafana=${GRAFANA_PORT} cAdvisor=${CADVISOR_PORT}"
 
+# .env (Grafana password) + the configuration's limits
+COMPOSE=(docker compose --env-file .env --env-file "$ENV_FILE")
+
 # Deploy AI service with selected resources
-docker compose --env-file "$ENV_FILE" up -d --build --force-recreate ai-service
+"${COMPOSE[@]}" up -d --build --force-recreate ai-service
 
 # Start monitoring services
 if [ "$MONITORING" = "local" ]; then
-    docker compose --env-file "$ENV_FILE" up -d cadvisor prometheus grafana
+    "${COMPOSE[@]}" up -d cadvisor prometheus grafana
 else
-    docker compose --env-file "$ENV_FILE" up -d cadvisor
-    docker compose --env-file "$ENV_FILE" stop prometheus grafana
+    "${COMPOSE[@]}" up -d cadvisor
+    "${COMPOSE[@]}" stop prometheus grafana
 fi
 
 echo ">> Waiting for the API to be healthy..."
 
+# Up = /health answers 200 and, when the API reports a model status (real
+# API), the model is loaded
+api_ready() {
+    local body
+    body=$(curl -fs --max-time 30 "http://localhost:${API_PORT}/health") || return 1
+    case "$body" in
+        *'"model_status"'*) [[ "$body" =~ \"model_status\":\ *\"loaded\" ]] ;;
+        *) return 0 ;;
+    esac
+}
+
 # Wait for API readiness (60 s max)
 for i in $(seq 1 30); do
 
-    if curl -fs "http://localhost:${API_PORT}/health" > /dev/null; then
+    if api_ready; then
         echo ">> API is up"
         break
     fi
@@ -95,4 +127,4 @@ else
     echo ">> On the observer: PROM=http://localhost:9090 ./scripts/check_targets.sh"
 fi
 
-echo ">> Configuration ${CFG^^} deployed (monitoring: ${MONITORING})"
+echo ">> Configuration ${CFG^^} deployed (image: ${SERVICE_IMAGE}, monitoring: ${MONITORING})"

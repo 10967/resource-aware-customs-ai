@@ -1,0 +1,10 @@
+# Run-time dependencies missing from the root requirements.txt: pandas 2.2.3
+# requires python-dateutil, pytz and tzdata, which are not pinned there (pip
+# downloads whatever version is current). Pinned here to the versions pip
+# resolved on 2026-12-14 for python:3.11-slim with requirements.txt
+# ("pip check": no broken requirements). Installed by Dockerfile.real and
+# vm/setup_vm.sh together with requirements.txt minus dev-packages.txt.
+# Delete this file once requirements.txt pins them (see HANDOVER.md).
+python-dateutil==4.0.0
+pytz==2026.6
+tzdata==2026.6

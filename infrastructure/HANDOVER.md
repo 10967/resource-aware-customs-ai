@@ -10,44 +10,124 @@
 - VM arm: `vm/` files ready, **not yet run on a real VM**.
 - Dashboard "Customs Risk AI - Infrastructure" provisioned automatically, with
   a "VM arm" row. Full documentation: [README.md](README.md).
-- The API is still the **mock** (`"mock": true` in every response): its numbers
-  are never reported.
+- Two images for `ai-service`: `SERVICE_IMAGE=mock` (**default**, every
+  response has `"mock": true`, numbers never reported) and
+  `SERVICE_IMAGE=real` (`api/` + `models/model.joblib`, `Dockerfile.real`).
+  The real image builds, loads the model and answers `/predict`, but is **not
+  usable for measurements yet** (counter per worker, see below).
+- `scripts/contract_check.sh <url> [payload]`: the contract below, checked
+  automatically (exit 1 at the first deviation). Run it after every backend or
+  model change.
 
-## Expected from the API owner (`api/`)
+## State of the real API against the contract
 
-| Interface | Expected | State of `origin/feature/backend-api` (last fetched commit `9a201bb`) |
-|---|---|---|
-| Location | `api/` at the repository root, FastAPI `app` | present, module `api.app.main:app` |
-| Python | 3.11 (same minor as the image and the VM) | committed `__pycache__` files are `cpython-310`: check the version used |
-| Dependencies | pinned `requirements.txt`, without test-only packages in the image | `requirements.txt` at the repository root, includes `pytest` |
-| `GET /health` | HTTP 200 once the model is loaded | present (`{"status": "healthy", ...}`), does not check the model |
-| `POST /predict` | same JSON contract as the mock, or agreed with the benchmarking owner | `predict.py` empty |
-| `GET /metrics` | `prometheus_client` multiprocess mode, as in `mock-api/main.py` | missing |
-| Latency metric | `Histogram` named `inference_duration_seconds` around the model call only | missing |
-| Port, workers | 8000; workers fixed by `UVICORN_WORKERS` (2) | — |
+Checked on this PC with `SERVICE_IMAGE=real ./scripts/deploy.sh C1` and
+`MODEL_FILE=../models/model.joblib ./scripts/contract_check.sh http://localhost:8000 payloads/real.validation.json`
+(validation tests, not results):
 
-## Expected from the ML owner (`ml/`)
+| Check | Result |
+|---|---|
+| Model file: not an LFS pointer, SHA-256 of `docs/versions.md` | pass |
+| Model loads under Python 3.11 with `requirements.txt` | pass (~5 s, no version warning) |
+| `GET /health` 200 with `"model_status":"loaded"` | pass |
+| `GET /metrics` exposes `inference_duration_seconds` | pass (through a 307 from `/metrics/`) |
+| `POST /predict` 200 with `payloads/real.validation.json` | pass |
+| 200 concurrent requests, all 200 | pass |
+| `inference_duration_seconds_count` aggregated over the 2 workers | **fail**: scrapes return 99 or 104 (one worker each) after 203 requests |
+| C1 memory (`memory_check.sh`): no OOM, working set < 90 % of 2 GB | pass (882 MB working set, 1170 MB start-up peak) |
 
-- `ml/model.joblib` at the repository root (not present yet), loaded once per
-  worker at startup. Each worker holds its own copy: the memory footprint is
-  about 2 × the loaded model, to be checked against the 2 GB of C1/C2.
-- The scikit-learn / joblib versions used to save it, recorded in
-  `docs/versions.md` (the API must load it with the same versions).
+## Checklist for the backend owner (`api/`)
+
+- [ ] `/metrics` in **multiprocess mode** when `PROMETHEUS_MULTIPROC_DIR` is
+      set (the images and the VM unit set it), default registry otherwise (so
+      the unit tests keep working):
+      ```python
+      import os
+      from prometheus_client import (CONTENT_TYPE_LATEST, REGISTRY,
+                                     CollectorRegistry, generate_latest, multiprocess)
+
+      def get_metrics():
+          if "PROMETHEUS_MULTIPROC_DIR" in os.environ:
+              registry = CollectorRegistry()
+              multiprocess.MultiProcessCollector(registry)
+          else:
+              registry = REGISTRY
+          return Response(content=generate_latest(registry), media_type=CONTENT_TYPE_LATEST)
+      ```
+      Done when `contract_check.sh` passes its last check (count = previous + 200
+      on 10/10 scrapes).
+- [ ] `/health` returns **HTTP 503** while the model is not loaded (today: 200
+      with `"model_status":"unavailable"`). The image's HEALTHCHECK and the
+      scripts work around it by reading the body; a 503 makes every client safe.
+- [ ] **Load the model at start-up** (FastAPI lifespan), not on the first
+      request: today the first `/health` or `/predict` of each worker loads it
+      (~5 s), and that first `/predict` is counted in
+      `inference_duration_seconds`.
+- [ ] **Separate `requirements-dev.txt`** (pytest, pluggy, iniconfig, httpx,
+      httpcore, colorama, pygments, watchfiles, python-dotenv, pyyaml, tomli,
+      exceptiongroup, certifi) from `requirements.txt` (run time only). Until
+      then the infrastructure filters them with `dev-packages.txt`.
+- [ ] **Pin the pandas dependencies** in `requirements.txt`: `python-dateutil`,
+      `pytz`, `tzdata` are required by pandas 2.2.3 but not pinned (pip takes
+      the latest). Resolved on 2026-12-14: `python-dateutil==4.0.0`,
+      `pytz==2026.6`, `tzdata==2026.6`; then `infrastructure/runtime-extra-pins.txt`
+      can be deleted.
+- [ ] **Delete `api/tests/test`**: it is not a test but a prompt text, with
+      personal names and a local Windows path, and it would be copied into any
+      image built with `COPY api/` (excluded by `Dockerfile.real.dockerignore`).
+- [ ] Optional: also answer on `/metrics/` (Prometheus scrapes it and gets a
+      307 today, counted in `http_requests_total`).
+
+## Checklist for the ML owner (`models/`)
+
+- [ ] **Exact list of `input_columns`** with, for each: type, unit and valid
+      domain. Known from the model itself today (16 columns):
+      numeric `Tax Rate`, `Net Mass`, `Item Price`, `Year`, `Month`, `Day`;
+      categorical integer codes `Office ID` (43 learned values), `Import Type`
+      (27), `Import Use` (14), `Payment Type` (9), `Mode of Transport` (6),
+      `HS6 Code` (2337); categorical text `Country of Departure` (98),
+      `Country of Origin` (114), `Tax Type` (48), `Country of Origin Indicator`
+      (6). Units and numeric ranges are not known.
+- [ ] **One valid example row** (a real declaration of the test set) to
+      replace `payloads/real.template.json`; Locust needs it too.
+      `payloads/real.validation.json` only holds the training medians / most
+      frequent categories learned by the model.
+- [ ] **Loading test under Python 3.11** with the versions of
+      `requirements.txt` (numpy 2.2.6), since the model was saved with Python
+      3.13.18 and numpy 2.4.6 (`models/versions.json`): passed on this PC, to be
+      confirmed by the ML owner and recorded in `docs/versions.md`. Or re-save
+      the model with the serving versions.
+- [ ] **Fix the `.gitignore` rule `.idea/models/model.joblib`**: it matches
+      nothing useful. Decide whether `models/model.joblib` stays in Git LFS
+      (then remove the rule) or leaves the repository (then `models/model.joblib`).
+- [ ] When the model changes: update its **size and SHA-256 in
+      `docs/versions.md`** in the same commit (`contract_check.sh` and
+      `vm/setup_vm.sh` refuse any other file).
+
+## Model distribution (Git LFS)
+
+`models/model.joblib` is ~266 MB in Git LFS; the free GitHub LFS bandwidth is
+1 GB per month for the repository (~3 downloads). Fetch it once, then copy it
+(USB key, `scp`, shared link) to each PC and VM, and check its SHA-256 there
+(README §15). Never `git lfs pull` on every PC.
 
 ## Expected from the benchmarking owner (`benchmark/`)
 
 - `benchmark/locustfile.py`, targeting `--host http://SERVICE_IP:8000`
-  (`POST /predict`, `GET /health`), run on the observer.
+  (`POST /predict`, `GET /health`), run on the observer. The request body
+  differs between the mock (`payloads/mock.json`, flat) and the real API
+  (`payloads/real.validation.json`, `{"sample_id", "input_data"}`).
 - The warm-up duration, run length and repetitions of the protocol
   (infrastructure minimum: 60 s warm-up, 3 repetitions).
 - Results under `results/raw/` (not committed).
 
-## The 5 commands to know
+## The commands to know
 
 ```bash
-./scripts/deploy.sh C3                                   # service PC (MONITORING=none in two-machine mode)
+./scripts/deploy.sh C3                                   # service PC (MONITORING=none in two-machine mode, SERVICE_IMAGE=real for the real API)
 ./scripts/reset.sh                                       # before EVERY repetition
 ./scripts/verify_limits.sh                               # effective limits = configs/<config>.env
+./scripts/contract_check.sh http://localhost:8000        # API contract (payload as 2nd argument for the real API)
 cd observer && ./render_targets.sh && docker compose up -d   # observer PC
 PROM=http://localhost:9090 ../scripts/check_targets.sh   # observer: all targets up
 ```

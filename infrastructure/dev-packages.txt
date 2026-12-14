@@ -1,0 +1,19 @@
+# Packages of the root requirements.txt that the real API does not need at run
+# time (tests, Windows console, dev server reload, HTTP client for TestClient).
+# Dockerfile.real and vm/setup_vm.sh install requirements.txt minus these
+# names, with --no-deps, then run "pip check": a runtime dependency removed by
+# mistake makes the build fail instead of being downloaded unpinned.
+# One distribution name per line (case and "_"/"-" are ignored).
+pytest
+pluggy
+iniconfig
+colorama
+pygments
+httpx
+httpcore
+certifi
+watchfiles
+python-dotenv
+pyyaml
+tomli
+exceptiongroup
