@@ -1,0 +1,12 @@
+# process-exporter configuration (VM arm): groups the AI service processes
+# under groupname="ai-service" (Uvicorn master; worker processes are counted
+# with it because process-exporter tracks children by default).
+# The match is restricted to the Uvicorn instance serving port 8000, so no
+# other Uvicorn process of the guest is counted. Valid for main:app (mock) and
+# api.main:app (real API).
+# Used by the dashboard row "VM arm" (namedprocess_namegroup_* metrics).
+
+process_names:
+  - name: "ai-service"
+    cmdline:
+      - '.*uvicorn .*:app .*--port 8000( .*)?$'

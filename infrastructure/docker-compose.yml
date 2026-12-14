@@ -4,9 +4,10 @@ services:
 
   # AI SERVICE
   ai-service:
+    # Context = repository root, so the real api/ and ml/ can be copied
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: infrastructure/Dockerfile
 
     image: customs-risk-api:1.0
     container_name: ai-service
@@ -30,7 +31,8 @@ services:
     networks:
       - backend
 
-    restart: unless-stopped
+    # Never restarted automatically: a restart during a run would invalidate it
+    restart: "no"
 
   # CONTAINER MONITORING
   cadvisor:

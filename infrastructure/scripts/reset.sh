@@ -5,9 +5,11 @@
 # Resets ai-service between two benchmark runs, without changing the
 # deployed configuration: restarts the container only (its limits are kept),
 # which clears the Prometheus multiprocess counters and the process memory.
-# Then waits for /health and checks that every Prometheus target is up.
-# Exits 1 if the API or Prometheus does not answer.
-# Ports: API_PORT [8000], PROM_PORT [9090].
+# Then waits for /health and checks the monitoring:
+#   MONITORING=local [default] or PROM=<url> set -> every Prometheus target up
+#   MONITORING=none (Prometheus on the observer)  -> cAdvisor answers here
+# Exits 1 if the API or the monitoring does not answer.
+# Ports: API_PORT [8000], PROM_PORT [9090], CADVISOR_PORT [8080].
 
 set -euo pipefail
 
@@ -15,6 +17,12 @@ cd "$(dirname "$0")/.."
 
 export API_PORT="${API_PORT:-8000}"
 export PROM_PORT="${PROM_PORT:-9090}"
+CADVISOR_PORT="${CADVISOR_PORT:-8080}"
+MONITORING="${MONITORING:-local}"
+case "$MONITORING" in
+    local|none) ;;
+    *) echo "MONITORING must be 'local' or 'none' (got '${MONITORING}')" >&2; exit 1 ;;
+esac
 
 C=ai-service
 
@@ -46,6 +54,12 @@ COUNT=$(curl -fsL "http://localhost:${API_PORT}/metrics" \
     | grep '^inference_duration_seconds_count' | awk '{print $2}')
 echo ">> inference_duration_seconds_count = ${COUNT}"
 
-./scripts/check_targets.sh
+if [ "$MONITORING" = "local" ] || [ -n "${PROM:-}" ]; then
+    ./scripts/check_targets.sh
+else
+    curl -fs "http://localhost:${CADVISOR_PORT}/healthz" > /dev/null \
+        || { echo "cAdvisor does not answer on port ${CADVISOR_PORT}" >&2; exit 1; }
+    echo ">> cAdvisor is up on port ${CADVISOR_PORT} (targets are checked on the observer)"
+fi
 
 echo ">> ${C} reset (configuration ${CFG})"

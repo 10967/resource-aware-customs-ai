@@ -1,3 +1,6 @@
+# Build context: repository root (see docker-compose.yml), so that the real
+# api/ and ml/model.joblib can be copied once they are merged.
+# Ignore rules: infrastructure/Dockerfile.dockerignore.
 
 FROM python:3.11-slim
 
@@ -14,12 +17,14 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # Install dependencies first
-COPY mock-api/requirements.txt .
+COPY infrastructure/mock-api/requirements.txt .
 
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy application files
-COPY mock-api/ .
+# MOCK (current). Real service, once merged: copy api/ and ml/model.joblib
+# instead, and start api.main:app below.
+COPY infrastructure/mock-api/ .
 
 # Create a non-root user
 RUN useradd --create-home appuser
