@@ -1,0 +1,12 @@
+apiVersion: 1
+
+# Loads every *.json dashboard of this folder at Grafana startup
+providers:
+  - name: customs-risk
+    folder: ""
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/provisioning/dashboards
