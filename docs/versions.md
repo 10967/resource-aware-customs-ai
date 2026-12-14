@@ -60,3 +60,7 @@ These versions are pinned in the repository files (source in brackets).
 | scikit-learn version used to save `ml/model.joblib` | |
 | joblib version | |
 | Size of `ml/model.joblib` (bytes) | |
+
+
+models/model.joblib : 265 932 506 octets
+SHA-256 : 5454e2fee1f09c67ec5945c2bcef43c5fb55ce03ef1ca8c7c8d333b60f2a6d29
