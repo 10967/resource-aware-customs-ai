@@ -1,4 +1,5 @@
 from fastapi import APIRouter
+from fastapi.responses import JSONResponse
 
 from api.app.services.inference import (
     load_model_package,
@@ -22,8 +23,11 @@ def health_check():
         }
 
     except ModelNotReadyError:
-        return {
-            "status": "degraded",
-            "service": "customs-risk-api",
-            "model_status": "unavailable"
-        }
+        return JSONResponse(
+            status_code=503,
+            content={
+                "status": "degraded",
+                "service": "customs-risk-api",
+                "model_status": "unavailable"
+            }
+        )
