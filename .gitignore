@@ -1,4 +1,4 @@
-# Python
+﻿# Python
 __pycache__/
 *.py[cod]
 *.pyo
@@ -7,16 +7,6 @@ __pycache__/
 .venv/
 venv/
 
-# Environment variables
-.env
-
-# Testing
-.pytest_cache/
-
-# Jupyter
-.ipynb_checkpoints/
-
-# IDE
-.vscode/
-.idea/models/model.joblib
-*.tar
+# Benchmarking
+benchmark/.venv/
+benchmark/results/raw/
