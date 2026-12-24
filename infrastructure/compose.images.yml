@@ -1,0 +1,18 @@
+# Images available for ai-service (docker-compose.yml extends one of them):
+#   SERVICE_IMAGE=mock [default] -> infrastructure/Dockerfile      (mock API)
+#   SERVICE_IMAGE=real           -> infrastructure/Dockerfile.real (api/ + model)
+# Build context = repository root for both.
+
+services:
+
+  mock:
+    build:
+      context: ..
+      dockerfile: infrastructure/Dockerfile
+    image: customs-risk-api:1.0
+
+  real:
+    build:
+      context: ..
+      dockerfile: infrastructure/Dockerfile.real
+    image: customs-risk-api-real:1.0

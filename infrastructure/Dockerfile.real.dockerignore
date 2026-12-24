@@ -1,0 +1,13 @@
+# Ignore rules for infrastructure/Dockerfile.real (build context = repository
+# root). Allow-list: only what the image copies is sent to the builder.
+*
+!api/
+!models/model.joblib
+!requirements.txt
+!infrastructure/dev-packages.txt
+!infrastructure/runtime-extra-pins.txt
+
+# Tests and caches never go into the image
+api/tests/
+**/__pycache__
+**/*.pyc

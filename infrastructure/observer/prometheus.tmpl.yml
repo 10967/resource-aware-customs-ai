@@ -1,0 +1,19 @@
+# Template rendered by render_targets.sh into prometheus.yml (generated, not committed).
+# The service IP, the arm label and the arm-specific jobs are filled in for the
+# current session (placeholders are written in capitals between double underscores).
+
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+
+  # AI service: same endpoint in both arms (container or VM)
+  - job_name: ai-service
+    metrics_path: /metrics/
+    static_configs:
+      - targets: ["__SERVICE_IP__:8000"]
+        labels:
+          arm: "__ARM__"
+
+__ARM_JOBS__

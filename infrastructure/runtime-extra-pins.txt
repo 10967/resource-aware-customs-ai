@@ -1,0 +1,7 @@
+# Runtime dependencies missing from root requirements.txt.
+# pandas dependencies are pinned here.
+# Transitive dependencies required by anyio and python-dateutil.
+pytz==2026.6
+tzdata==2026.6
+idna==3.10
+six==1.17.0

@@ -1,0 +1,19 @@
+# Ignore rules for infrastructure/Dockerfile (build context = repository root).
+# Only what the image copies is needed in the context.
+.git
+**/__pycache__
+**/*.ipynb
+**/*.pdf
+**/*.md
+**/data/
+evidence/
+results/
+docs/
+benchmark/
+infrastructure/observer/
+infrastructure/vm/
+infrastructure/monitoring/
+infrastructure/scripts/
+infrastructure/configs/
+**/.env
+**/*.pem

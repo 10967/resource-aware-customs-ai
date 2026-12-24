@@ -1,0 +1,25 @@
+# Real AI service (backend api/ + models/model.joblib) for the VM arm (Ubuntu
+# guest). Installed by setup_vm.sh when SERVICE_IMAGE=real. Same settings as
+# infrastructure/Dockerfile.real: Python 3.11, 2 workers, Prometheus
+# multiprocess dir emptied at each start. Never runs together with g7-ai.
+
+[Unit]
+Description=G7 AI service (real API)
+After=network-online.target
+Wants=network-online.target
+Conflicts=g7-ai.service
+
+[Service]
+Type=exec
+User=g7
+WorkingDirectory=/opt/g7/app
+RuntimeDirectory=g7-ai
+Environment=PROMETHEUS_MULTIPROC_DIR=/run/g7-ai
+Environment=MODEL_PATH=/opt/g7/app/models/model.joblib
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/g7/venv/bin/uvicorn api.app.main:app --host 0.0.0.0 --port 8000 --workers 2
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

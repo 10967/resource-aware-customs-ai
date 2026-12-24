@@ -1,3 +1,13 @@
+# Observer: session settings (may contain a password) and generated config
+infrastructure/observer/.env
+infrastructure/observer/prometheus.yml
+
+# Raw benchmark results
+results/raw/
+
+# Keys
+*.pem
+
 # Python
 __pycache__/
 *.py[cod]
@@ -18,5 +28,10 @@ venv/
 
 # IDE
 .vscode/
+.idea/
+
+# Model files
 .idea/models/model.joblib
+
+# Archives
 *.tar

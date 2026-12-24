@@ -1,0 +1,21 @@
+{
+  "sample_id": "VALIDATION-MEDIAN-MODE",
+  "input_data": {
+    "Office ID": 40,
+    "Import Type": 11,
+    "Import Use": 21,
+    "Payment Type": 11,
+    "Mode of Transport": 10,
+    "HS6 Code": 392690,
+    "Country of Departure": "CN",
+    "Country of Origin": "CN",
+    "Tax Rate": 4.9,
+    "Tax Type": "A",
+    "Country of Origin Indicator": "E",
+    "Net Mass": 95.2,
+    "Item Price": 9501.64,
+    "Year": 2020.0,
+    "Month": 5.0,
+    "Day": 15.0
+  }
+}

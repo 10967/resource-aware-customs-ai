@@ -1,0 +1,73 @@
+# Real API image: backend code (api/) + trained model (models/model.joblib).
+# Same run-time settings as infrastructure/Dockerfile (mock) so that both
+# images are measured the same way: python:3.11-slim, non-root user, 2 Uvicorn
+# workers, Prometheus multiprocess dir reset at start, curl HEALTHCHECK.
+# Build context: repository root. Ignore rules: Dockerfile.real.dockerignore.
+# Selected by docker-compose.yml with SERVICE_IMAGE=real.
+
+# --- Stage 1: model guard ------------------------------------------------------
+# models/model.joblib is stored with Git LFS. Without "git lfs pull" (or a copy
+# from another PC) the file is a ~130-byte text pointer: stop the build here
+# instead of shipping an image that can never load the model.
+FROM python:3.11-slim AS model
+COPY models/model.joblib /model/model.joblib
+RUN set -eu; \
+    f=/model/model.joblib; \
+    size=$(stat -c %s "$f"); \
+    first=$(head -c 23 "$f" | tr -d '\000'); \
+    if [ "$size" -lt 1024 ] || [ "$first" = "version https://git-lfs" ]; then \
+        echo "ERROR: models/model.joblib is a Git LFS pointer (${size} bytes), not the model." >&2; \
+        echo "Run 'git lfs pull' before 'docker build', or copy the verified model from another PC (README section 15)." >&2; \
+        exit 1; \
+    fi; \
+    echo "models/model.joblib: ${size} bytes"
+
+# --- Stage 2: service ------------------------------------------------------------
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+# curl for the healthcheck
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Run-time dependencies only: the pinned root requirements.txt minus the names
+# in dev-packages.txt, plus runtime-extra-pins.txt (pandas dependencies the
+# root file does not pin). --no-deps + pip check: nothing unpinned is downloaded.
+COPY requirements.txt infrastructure/dev-packages.txt infrastructure/runtime-extra-pins.txt /tmp/req/
+RUN awk 'NR == FNR { gsub(/\r/, ""); if ($0 !~ /^[[:space:]]*(#|$)/) { n = tolower($1); gsub(/_/, "-", n); skip[n] = 1 }; next } \
+         { gsub(/\r/, ""); if ($0 ~ /^[[:space:]]*(#|$)/) next; \
+           n = tolower($0); sub(/[=<>!~;[ ].*/, "", n); gsub(/_/, "-", n); if (!(n in skip)) print }' \
+         /tmp/req/dev-packages.txt /tmp/req/requirements.txt > /tmp/req/runtime.txt \
+    && grep -vE '^[[:space:]]*(#|$)' /tmp/req/runtime-extra-pins.txt >> /tmp/req/runtime.txt \
+    && echo "Run-time requirements:" && cat /tmp/req/runtime.txt \
+    && pip install --no-cache-dir --only-binary=:all: --no-deps -r /tmp/req/runtime.txt \
+    && pip check \
+    && rm -rf /tmp/req
+
+# Application code (api/tests is excluded by the dockerignore) and the model
+COPY api/ ./api/
+COPY --from=model /model/model.joblib ./models/model.joblib
+
+RUN useradd --create-home appuser
+
+USER appuser
+
+# Declared after pip install so they do not invalidate the dependency cache
+ENV PROMETHEUS_MULTIPROC_DIR=/tmp/prometheus_multiproc \
+    MODEL_PATH=/app/models/model.joblib
+
+EXPOSE 8000
+
+# The backend's /health answers 200 even when the model is not loaded
+# ("model_status": "unavailable"): only report healthy once it is loaded.
+# The model loads lazily (~5 s, ~330 MB per worker): hence start-period/timeout.
+HEALTHCHECK --interval=10s --timeout=10s --start-period=60s --retries=3 \
+    CMD curl -fs http://localhost:8000/health | grep -q '"model_status": *"loaded"' || exit 1
+
+# Reset the Prometheus multiprocess dir, then start Uvicorn (2 workers, as the mock)
+CMD ["sh", "-c", "rm -rf \"$PROMETHEUS_MULTIPROC_DIR\" && mkdir -p \"$PROMETHEUS_MULTIPROC_DIR\" && exec uvicorn api.app.main:app --host 0.0.0.0 --port 8000 --workers ${UVICORN_WORKERS:-2}"]

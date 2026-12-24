@@ -62,4 +62,6 @@ def predict(item: Declaration):
         "risk_class": random.randint(0, 1),
         "risk_probability": round(random.random(), 3),
         "inference_time_ms": round(duration * 1000, 2),
+        # Mock service: these values must never be reported as results
+        "mock": True,
     }
