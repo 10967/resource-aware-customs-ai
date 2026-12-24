@@ -1,3 +1,4 @@
+﻿# Python
 # Observer: session settings (may contain a password) and generated config
 infrastructure/observer/.env
 infrastructure/observer/prometheus.yml
@@ -17,6 +18,9 @@ __pycache__/
 .venv/
 venv/
 
+# Benchmarking
+benchmark/.venv/
+benchmark/results/raw/
 # Environment variables
 .env
 
