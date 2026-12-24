@@ -115,12 +115,33 @@ def test_health_degraded_without_model(client, monkeypatch, tmp_path):
 
     response = client.get("/health")
 
-    assert response.status_code == 200
+    assert response.status_code == 503
 
     data = response.json()
 
     assert data["status"] == "degraded"
     assert data["model_status"] == "unavailable"
+
+
+def test_model_is_loaded_during_startup(monkeypatch):
+    from api.app import main as app_module
+
+    calls = []
+
+    def fake_load_model_package():
+        calls.append(True)
+        return {}
+
+    monkeypatch.setattr(
+        app_module,
+        "load_model_package",
+        fake_load_model_package
+    )
+
+    with TestClient(app):
+        pass
+
+    assert calls == [True]
 
 
 # --------------------------------------------------
@@ -246,6 +267,41 @@ def test_metrics_endpoint(client):
     assert "http_requests_total" in response.text
     assert "http_request_duration_seconds" in response.text
     assert "inference_duration_seconds" in response.text
+
+
+def test_metrics_uses_multiprocess_registry_when_configured(
+    client,
+    monkeypatch,
+):
+    from api.app.routes import metrics as metrics_route
+
+    registry = object()
+    collector_calls = []
+    generated_registries = []
+
+    monkeypatch.setenv("PROMETHEUS_MULTIPROC_DIR", "metrics-data")
+    monkeypatch.setattr(
+        metrics_route,
+        "CollectorRegistry",
+        lambda: registry
+    )
+    monkeypatch.setattr(
+        metrics_route.multiprocess,
+        "MultiProcessCollector",
+        lambda value: collector_calls.append(value)
+    )
+    monkeypatch.setattr(
+        metrics_route,
+        "generate_latest",
+        lambda value: generated_registries.append(value) or b"metrics"
+    )
+
+    response = client.get("/metrics")
+
+    assert response.status_code == 200
+    assert response.content == b"metrics"
+    assert collector_calls == [registry]
+    assert generated_registries == [registry]
 
 
 def test_prediction_is_recorded_in_metrics(

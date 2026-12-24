@@ -4,11 +4,13 @@ services:
 
   # AI SERVICE
   ai-service:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    # Build and image come from compose.images.yml:
+    #   SERVICE_IMAGE=mock [default] -> mock API (infrastructure/Dockerfile)
+    #   SERVICE_IMAGE=real           -> api/ + models/model.joblib (Dockerfile.real)
+    extends:
+      file: compose.images.yml
+      service: ${SERVICE_IMAGE:-mock}
 
-    image: customs-risk-api:1.0
     container_name: ai-service
 
     ports:
@@ -26,11 +28,14 @@ services:
 
     labels:
       - "experiment.config=${CONFIG_NAME:-C1}"
+      # mock | real: read by memory_check.sh to label its output
+      - "experiment.image=${SERVICE_IMAGE:-mock}"
 
     networks:
       - backend
 
-    restart: unless-stopped
+    # Never restarted automatically: a restart during a run would invalidate it
+    restart: "no"
 
   # CONTAINER MONITORING
   cadvisor:
@@ -109,8 +114,10 @@ services:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - grafana-data:/var/lib/grafana
 
+    # Password read from infrastructure/.env (copy of .env.example, never
+    # committed). Applied only when the grafana-data volume is first created.
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in infrastructure/.env (cp .env.example .env)}
 
     # Monitoring pinned to cores 2-3 so it never competes with ai-service
     # (cpuset 0 or 0,1), and no swap: memswap_limit = mem_limit

@@ -1,3 +1,7 @@
+# MOCK API image (default, SERVICE_IMAGE=mock). The real API (api/ +
+# models/model.joblib) is built by Dockerfile.real with the same settings.
+# Build context: repository root (see compose.images.yml).
+# Ignore rules: infrastructure/Dockerfile.dockerignore.
 
 FROM python:3.11-slim
 
@@ -14,12 +18,12 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # Install dependencies first
-COPY mock-api/requirements.txt .
+COPY infrastructure/mock-api/requirements.txt .
 
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy application files
-COPY mock-api/ .
+# Copy application files (mock only; the real API is in Dockerfile.real)
+COPY infrastructure/mock-api/ .
 
 # Create a non-root user
 RUN useradd --create-home appuser
