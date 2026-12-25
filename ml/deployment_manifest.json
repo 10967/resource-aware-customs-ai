@@ -1,0 +1,346 @@
+{
+  "format_version": 1,
+  "relative_to": "ml",
+  "python": "3.12.7",
+  "required_manifest": "deployment_manifest.json",
+  "default_profiles": [
+    "A",
+    "B",
+    "C1"
+  ],
+  "profiles": {
+    "A": {
+      "artifact": "artifacts/fraud/forest.joblib",
+      "requirements": "requirements-ml.txt",
+      "files": [
+        "artifacts/fraud/forest.joblib",
+        "customs_ml/__init__.py",
+        "customs_ml/fraud.py",
+        "customs_ml/inference.py",
+        "requirements-ml-core.txt",
+        "requirements-ml.txt",
+        "smoke_ml.py"
+      ],
+      "model_bytes": 240899529,
+      "role": "candidate",
+      "availability": "github"
+    },
+    "A_lr": {
+      "artifact": "artifacts/fraud/logistic.joblib",
+      "requirements": "requirements-ml.txt",
+      "files": [
+        "artifacts/fraud/logistic.joblib",
+        "customs_ml/__init__.py",
+        "customs_ml/fraud.py",
+        "customs_ml/inference.py",
+        "requirements-ml-core.txt",
+        "requirements-ml.txt",
+        "smoke_ml.py"
+      ],
+      "model_bytes": 41546,
+      "role": "alternative",
+      "availability": "local_only"
+    },
+    "A_bal": {
+      "artifact": "artifacts/fraud/balanced.joblib",
+      "requirements": "requirements-ml.txt",
+      "files": [
+        "artifacts/fraud/balanced.joblib",
+        "customs_ml/__init__.py",
+        "customs_ml/fraud.py",
+        "customs_ml/inference.py",
+        "requirements-ml-core.txt",
+        "requirements-ml.txt",
+        "smoke_ml.py"
+      ],
+      "model_bytes": 265932331,
+      "role": "alternative",
+      "availability": "local_only"
+    },
+    "A_xgb": {
+      "artifact": "artifacts/fraud/xgboost.joblib",
+      "requirements": "requirements-ml.txt",
+      "files": [
+        "artifacts/fraud/xgboost.joblib",
+        "customs_ml/__init__.py",
+        "customs_ml/fraud.py",
+        "customs_ml/inference.py",
+        "requirements-ml-core.txt",
+        "requirements-ml.txt",
+        "smoke_ml.py"
+      ],
+      "model_bytes": 525275,
+      "role": "alternative",
+      "availability": "local_only"
+    },
+    "B": {
+      "artifact": "artifacts/valuation/isolation_forest.joblib",
+      "requirements": "requirements-ml-core.txt",
+      "files": [
+        "artifacts/valuation/isolation_forest.joblib",
+        "customs_ml/__init__.py",
+        "customs_ml/data.py",
+        "customs_ml/inference.py",
+        "customs_ml/valuation.py",
+        "requirements-ml-core.txt",
+        "smoke_ml.py"
+      ],
+      "model_bytes": 1043234,
+      "role": "candidate",
+      "availability": "github"
+    },
+    "C1": {
+      "artifact": "artifacts/commodity/C1.joblib",
+      "requirements": "requirements-ml-core.txt",
+      "files": [
+        "artifacts/commodity/C1.joblib",
+        "customs_ml/__init__.py",
+        "customs_ml/commodity.py",
+        "customs_ml/inference.py",
+        "requirements-ml-core.txt",
+        "smoke_ml.py"
+      ],
+      "model_bytes": 24741753,
+      "role": "candidate",
+      "availability": "github"
+    },
+    "C2": {
+      "artifact": "artifacts/commodity/C2.joblib",
+      "requirements": "requirements-ml-core.txt",
+      "files": [
+        "artifacts/commodity/C2.joblib",
+        "customs_ml/__init__.py",
+        "customs_ml/commodity.py",
+        "customs_ml/inference.py",
+        "requirements-ml-core.txt",
+        "smoke_ml.py"
+      ],
+      "model_bytes": 62894154,
+      "role": "alternative",
+      "availability": "github"
+    },
+    "C3": {
+      "artifact": "artifacts/commodity/distilbert/selected/model.safetensors",
+      "requirements": "requirements-ml-torch.txt",
+      "files": [
+        "artifacts/commodity/distilbert/selected/config.json",
+        "artifacts/commodity/distilbert/selected/decision.json",
+        "artifacts/commodity/distilbert/selected/labels.json",
+        "artifacts/commodity/distilbert/selected/model.safetensors",
+        "artifacts/commodity/distilbert/selected/tokenizer.json",
+        "customs_ml/__init__.py",
+        "customs_ml/commodity.py",
+        "customs_ml/inference.py",
+        "requirements-ml-core.txt",
+        "requirements-ml-torch.txt",
+        "smoke_ml.py"
+      ],
+      "model_bytes": 269153723,
+      "role": "alternative",
+      "availability": "local_only"
+    },
+    "C3_onnx": {
+      "artifact": "artifacts/commodity/distilbert/cpu_v1/distilbert_fp32.onnx",
+      "requirements": "requirements-ml-onnx.txt",
+      "files": [
+        "artifacts/commodity/distilbert/cpu_v1/distilbert_fp32.onnx",
+        "artifacts/commodity/distilbert/selected/config.json",
+        "artifacts/commodity/distilbert/selected/decision.json",
+        "artifacts/commodity/distilbert/selected/labels.json",
+        "artifacts/commodity/distilbert/selected/tokenizer.json",
+        "customs_ml/__init__.py",
+        "customs_ml/commodity.py",
+        "customs_ml/inference.py",
+        "requirements-ml-core.txt",
+        "requirements-ml-onnx.txt",
+        "smoke_ml.py"
+      ],
+      "model_bytes": 269264204,
+      "role": "alternative",
+      "availability": "github"
+    },
+    "C4": {
+      "artifact": "artifacts/commodity/distilbert/cpu_v1/distilbert_int8.onnx",
+      "requirements": "requirements-ml-onnx.txt",
+      "files": [
+        "artifacts/commodity/distilbert/cpu_v1/distilbert_int8.onnx",
+        "artifacts/commodity/distilbert/selected/config.json",
+        "artifacts/commodity/distilbert/selected/decision.json",
+        "artifacts/commodity/distilbert/selected/labels.json",
+        "artifacts/commodity/distilbert/selected/tokenizer.json",
+        "customs_ml/__init__.py",
+        "customs_ml/commodity.py",
+        "customs_ml/inference.py",
+        "requirements-ml-core.txt",
+        "requirements-ml-onnx.txt",
+        "smoke_ml.py"
+      ],
+      "model_bytes": 139950899,
+      "role": "alternative",
+      "availability": "github"
+    }
+  },
+  "files": {
+    "artifacts/fraud/forest.joblib": {
+      "bytes": 240899529,
+      "sha256": "89b1066b5af6565857a6b7362875556bc803cf8039d9e32e4ab8af27340c830c",
+      "availability": "github"
+    },
+    "customs_ml/__init__.py": {
+      "bytes": 37,
+      "sha256": "3d1d43ce8497ce555006a09792ff0f8baa329a0c8bd8cd07a545cdb6f67ed95d",
+      "availability": "github"
+    },
+    "customs_ml/fraud.py": {
+      "bytes": 5907,
+      "sha256": "e484ddf6bfe313b077dcfb6b7a35ef5b9ff3265e69f0a8cbbd29ffa051b19cba",
+      "availability": "github"
+    },
+    "customs_ml/inference.py": {
+      "bytes": 5468,
+      "sha256": "b2b906ade3743ca2c9b68d79143107d5fbf79027a2f4e56fc7e59bd54c1a6850",
+      "availability": "github"
+    },
+    "requirements-ml-core.txt": {
+      "bytes": 96,
+      "sha256": "0cca4b103ed3002f1966fb66511d0d708c384c90dc13b1b2ae694911d73dceed",
+      "availability": "github"
+    },
+    "requirements-ml.txt": {
+      "bytes": 57,
+      "sha256": "5785528b118f19c3fdd1aafbbc21495c65b65ed1ace943cb8433c4140f30d3e2",
+      "availability": "github"
+    },
+    "smoke_ml.py": {
+      "bytes": 2315,
+      "sha256": "26016433d3f1de7c4be36a6f7802ba0235224a9730461774ac5bea0fff31aa96",
+      "availability": "github"
+    },
+    "artifacts/fraud/logistic.joblib": {
+      "bytes": 41546,
+      "sha256": "2a74002631e12bc3269a24ab4c64c511930a54756bc765699ecb3dbb535b7da0",
+      "availability": "local_only"
+    },
+    "artifacts/fraud/balanced.joblib": {
+      "bytes": 265932331,
+      "sha256": "dddcd256e3c846ad18e2e74624cb73166afdc417287d807bfa0307b97b3e7220",
+      "availability": "local_only"
+    },
+    "artifacts/fraud/xgboost.joblib": {
+      "bytes": 525275,
+      "sha256": "902872075f094f4235ea9a23fe51bc725e5d595da03858c09e5a87a5f2324236",
+      "availability": "local_only"
+    },
+    "artifacts/valuation/isolation_forest.joblib": {
+      "bytes": 1043234,
+      "sha256": "717d3e77100d6624bf32579f91bc46d390d5f0ee3501d14c44a9b06ac378f45e",
+      "availability": "github"
+    },
+    "customs_ml/data.py": {
+      "bytes": 1011,
+      "sha256": "0c98086b673027ae6e4cb2eb84e8b8d7a1457d3dd08d6368f7b2ae47dc55085f",
+      "availability": "github"
+    },
+    "customs_ml/valuation.py": {
+      "bytes": 4887,
+      "sha256": "a4c4bf58655c9d5d86ea5732b6589418042596e7510586d5d5bcb78fa40bf58e",
+      "availability": "github"
+    },
+    "artifacts/commodity/C1.joblib": {
+      "bytes": 24741753,
+      "sha256": "c77333a464a3273ebe277f26d827ef2d0457dd9c98d585f50be128bac64b1209",
+      "availability": "github"
+    },
+    "customs_ml/commodity.py": {
+      "bytes": 13159,
+      "sha256": "a10dca0c76e35f4a32dec9b4a8bcfd9f572277a6162d14f957909daae687dc29",
+      "availability": "github"
+    },
+    "artifacts/commodity/C2.joblib": {
+      "bytes": 62894154,
+      "sha256": "e0346d9b73eba05776925fdbc7e3ded0216a934a835db0f0dea88ab403719f22",
+      "availability": "github"
+    },
+    "artifacts/commodity/distilbert/selected/config.json": {
+      "bytes": 7481,
+      "sha256": "519232410f60f4dec86e15265cb5867ebdf95b9bcb65378cef1bebe41b9173ad",
+      "availability": "github"
+    },
+    "artifacts/commodity/distilbert/selected/decision.json": {
+      "bytes": 280,
+      "sha256": "08efe57b34b81137375923aa635601708ffe7719684c726b1511e89f2e58caa2",
+      "availability": "github"
+    },
+    "artifacts/commodity/distilbert/selected/labels.json": {
+      "bytes": 2170,
+      "sha256": "c27c5217bcde15e7be841dd917440fe4701f18ab3cb4252bba0b233932d18468",
+      "availability": "github"
+    },
+    "artifacts/commodity/distilbert/selected/model.safetensors": {
+      "bytes": 268432396,
+      "sha256": "6c1827be9b3bae0c8a676a8b470adfa3c22eb8f7a5ad7a41df5760e6147aeece",
+      "availability": "local_only"
+    },
+    "artifacts/commodity/distilbert/selected/tokenizer.json": {
+      "bytes": 711396,
+      "sha256": "d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66",
+      "availability": "github"
+    },
+    "requirements-ml-torch.txt": {
+      "bytes": 100,
+      "sha256": "a753f41b573758930ab4004b7177bf69bc20f765e8615a8fd1dac5f26a38519b",
+      "availability": "local_only"
+    },
+    "artifacts/commodity/distilbert/cpu_v1/distilbert_fp32.onnx": {
+      "bytes": 268542877,
+      "sha256": "64bf0d95630468b9ff1d863e8f8afbc10c58f283f4189b5eea25d7e6caa94901",
+      "availability": "github"
+    },
+    "requirements-ml-onnx.txt": {
+      "bytes": 67,
+      "sha256": "65dd168322225bd4b46f8f79bf2de8856cd90d4c6a662b411975193c6597f5f6",
+      "availability": "github"
+    },
+    "artifacts/commodity/distilbert/cpu_v1/distilbert_int8.onnx": {
+      "bytes": 139229572,
+      "sha256": "ae7fe54f78558cddb1bca0b291c24e8cc39713606dd990b90b1adcc00603b8c1",
+      "availability": "github"
+    }
+  },
+  "github": {
+    "branch": "radwa-ml-deliverables",
+    "files": [
+      ".gitattributes",
+      ".gitignore",
+      "ML_FINAL_REPORT.md",
+      "ML_HANDOVER.md",
+      "MODEL_COMPARISON.csv",
+      "artifacts/commodity/C1.joblib",
+      "artifacts/commodity/C2.joblib",
+      "artifacts/commodity/distilbert/cpu_v1/distilbert_fp32.onnx",
+      "artifacts/commodity/distilbert/cpu_v1/distilbert_int8.onnx",
+      "artifacts/commodity/distilbert/selected/config.json",
+      "artifacts/commodity/distilbert/selected/decision.json",
+      "artifacts/commodity/distilbert/selected/labels.json",
+      "artifacts/commodity/distilbert/selected/tokenizer.json",
+      "artifacts/fraud/forest.joblib",
+      "artifacts/valuation/isolation_forest.joblib",
+      "customs_ml/__init__.py",
+      "customs_ml/commodity.py",
+      "customs_ml/data.py",
+      "customs_ml/fraud.py",
+      "customs_ml/inference.py",
+      "customs_ml/valuation.py",
+      "deployment_manifest.json",
+      "notebooks/01_EDA.ipynb",
+      "notebooks/02_valuation_anomaly.ipynb",
+      "notebooks/03_commodity_nlp.ipynb",
+      "notebooks/04_distilbert_colab.ipynb",
+      "notebooks/05_commodity_cpu.ipynb",
+      "requirements-ml-core.txt",
+      "requirements-ml-onnx.txt",
+      "requirements-ml.txt",
+      "smoke_ml.py"
+    ]
+  }
+}
