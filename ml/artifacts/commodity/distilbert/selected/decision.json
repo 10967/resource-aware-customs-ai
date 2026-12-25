@@ -1,0 +1,11 @@
+{
+  "temperature": 0.8148891775143406,
+  "calibration_n": 1243,
+  "nll_before": 1.2211923988534583,
+  "nll_after": 1.1710265685238053,
+  "accepted": 538,
+  "selective_accuracy": 0.9107806691449815,
+  "min_confidence": 0.9,
+  "min_margin": 0.3,
+  "abstention": 0.6352542372881356
+}
