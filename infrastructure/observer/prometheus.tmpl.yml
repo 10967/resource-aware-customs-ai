@@ -1,5 +1,5 @@
 # Template rendered by render_targets.sh into prometheus.yml (generated, not committed).
-# The service IP, the arm label and the arm-specific jobs are filled in for the
+# The service IP, the arm and config labels and the arm-specific jobs are filled in for the
 # current session (placeholders are written in capitals between double underscores).
 
 global:
@@ -15,5 +15,6 @@ scrape_configs:
       - targets: ["__SERVICE_IP__:8000"]
         labels:
           arm: "__ARM__"
+          config: "__CONFIG__"
 
 __ARM_JOBS__

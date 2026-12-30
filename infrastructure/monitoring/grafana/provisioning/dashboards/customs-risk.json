@@ -129,7 +129,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(inference_duration_seconds_count{job=\"ai-service\"}[30s])) and on() (topk(1, container_start_time_seconds{name=\"ai-service\"}) and on(id) container_start_time_seconds{name=\"ai-service\",container_label_experiment_config=~\"$config\"})",
+          "expr": "sum(rate(inference_duration_seconds_count{job=\"ai-service\",arm!=\"vm\"}[30s])) and on() (topk(1, container_start_time_seconds{name=\"ai-service\"}) and on(id) container_start_time_seconds{name=\"ai-service\",container_label_experiment_config=~\"$config\"})",
           "legendFormat": "req/s",
           "refId": "A",
           "range": false,
@@ -182,7 +182,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "1000 * histogram_quantile(0.95, sum by (le) (rate(inference_duration_seconds_bucket{job=\"ai-service\"}[30s]))) and on() (topk(1, container_start_time_seconds{name=\"ai-service\"}) and on(id) container_start_time_seconds{name=\"ai-service\",container_label_experiment_config=~\"$config\"})",
+          "expr": "1000 * histogram_quantile(0.95, sum by (le) (rate(inference_duration_seconds_bucket{job=\"ai-service\",arm!=\"vm\"}[30s]))) and on() (topk(1, container_start_time_seconds{name=\"ai-service\"}) and on(id) container_start_time_seconds{name=\"ai-service\",container_label_experiment_config=~\"$config\"})",
           "legendFormat": "P95",
           "refId": "A",
           "range": false,
@@ -551,7 +551,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(inference_duration_seconds_count{job=\"ai-service\"}[30s])) and on() (topk(1, container_start_time_seconds{name=\"ai-service\"}) and on(id) container_start_time_seconds{name=\"ai-service\",container_label_experiment_config=~\"$config\"})",
+          "expr": "sum(rate(inference_duration_seconds_count{job=\"ai-service\",arm!=\"vm\"}[30s])) and on() (topk(1, container_start_time_seconds{name=\"ai-service\"}) and on(id) container_start_time_seconds{name=\"ai-service\",container_label_experiment_config=~\"$config\"})",
           "legendFormat": "req/s",
           "refId": "A",
           "range": true
@@ -608,7 +608,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "1000 * histogram_quantile(0.50, sum by (le) (rate(inference_duration_seconds_bucket{job=\"ai-service\"}[30s]))) and on() (topk(1, container_start_time_seconds{name=\"ai-service\"}) and on(id) container_start_time_seconds{name=\"ai-service\",container_label_experiment_config=~\"$config\"})",
+          "expr": "1000 * histogram_quantile(0.50, sum by (le) (rate(inference_duration_seconds_bucket{job=\"ai-service\",arm!=\"vm\"}[30s]))) and on() (topk(1, container_start_time_seconds{name=\"ai-service\"}) and on(id) container_start_time_seconds{name=\"ai-service\",container_label_experiment_config=~\"$config\"})",
           "legendFormat": "P50",
           "refId": "A",
           "range": true
@@ -618,7 +618,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "1000 * histogram_quantile(0.95, sum by (le) (rate(inference_duration_seconds_bucket{job=\"ai-service\"}[30s]))) and on() (topk(1, container_start_time_seconds{name=\"ai-service\"}) and on(id) container_start_time_seconds{name=\"ai-service\",container_label_experiment_config=~\"$config\"})",
+          "expr": "1000 * histogram_quantile(0.95, sum by (le) (rate(inference_duration_seconds_bucket{job=\"ai-service\",arm!=\"vm\"}[30s]))) and on() (topk(1, container_start_time_seconds{name=\"ai-service\"}) and on(id) container_start_time_seconds{name=\"ai-service\",container_label_experiment_config=~\"$config\"})",
           "legendFormat": "P95",
           "refId": "B",
           "range": true
@@ -628,7 +628,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "1000 * histogram_quantile(0.99, sum by (le) (rate(inference_duration_seconds_bucket{job=\"ai-service\"}[30s]))) and on() (topk(1, container_start_time_seconds{name=\"ai-service\"}) and on(id) container_start_time_seconds{name=\"ai-service\",container_label_experiment_config=~\"$config\"})",
+          "expr": "1000 * histogram_quantile(0.99, sum by (le) (rate(inference_duration_seconds_bucket{job=\"ai-service\",arm!=\"vm\"}[30s]))) and on() (topk(1, container_start_time_seconds{name=\"ai-service\"}) and on(id) container_start_time_seconds{name=\"ai-service\",container_label_experiment_config=~\"$config\"})",
           "legendFormat": "P99",
           "refId": "C",
           "range": true
@@ -763,8 +763,8 @@
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "sum(rate(namedprocess_namegroup_cpu_seconds_total{groupname=\"ai-service\"}[30s]))",
-              "legendFormat": "VM - service CPU",
+              "expr": "sum by (config) (rate(namedprocess_namegroup_cpu_seconds_total{groupname=\"ai-service\"}[30s]))",
+              "legendFormat": "{{config}} - VM service CPU",
               "refId": "A",
               "range": true
             }
@@ -820,8 +820,8 @@
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "sum(namedprocess_namegroup_memory_bytes{groupname=\"ai-service\",memtype=\"resident\"}) / 1048576",
-              "legendFormat": "VM - service RSS",
+              "expr": "sum by (config) (namedprocess_namegroup_memory_bytes{groupname=\"ai-service\",memtype=\"resident\"}) / 1048576",
+              "legendFormat": "{{config}} - VM service RSS",
               "refId": "A",
               "range": true
             }
@@ -878,7 +878,7 @@
                 "uid": "prometheus"
               },
               "expr": "(node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) / 1048576",
-              "legendFormat": "VM - guest memory used",
+              "legendFormat": "{{config}} - VM guest memory used",
               "refId": "A",
               "range": true
             }
@@ -934,8 +934,8 @@
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "sum(rate(inference_duration_seconds_count{job=\"ai-service\",arm=\"vm\"}[30s]))",
-              "legendFormat": "VM - req/s",
+              "expr": "sum by (config) (rate(inference_duration_seconds_count{job=\"ai-service\",arm=\"vm\"}[30s]))",
+              "legendFormat": "{{config}} - VM req/s",
               "refId": "A",
               "range": true
             }
@@ -991,8 +991,8 @@
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "1000 * histogram_quantile(0.95, sum by (le) (rate(inference_duration_seconds_bucket{job=\"ai-service\",arm=\"vm\"}[30s])))",
-              "legendFormat": "VM - P95",
+              "expr": "1000 * histogram_quantile(0.95, sum by (le, config) (rate(inference_duration_seconds_bucket{job=\"ai-service\",arm=\"vm\"}[30s])))",
+              "legendFormat": "{{config}} - VM P95",
               "refId": "A",
               "range": true
             }
