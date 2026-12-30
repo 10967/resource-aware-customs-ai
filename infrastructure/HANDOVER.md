@@ -13,8 +13,7 @@
 - Two images for `ai-service`: `SERVICE_IMAGE=mock` (**default**, every
   response has `"mock": true`, numbers never reported) and
   `SERVICE_IMAGE=real` (`api/` + `models/model.joblib`, `Dockerfile.real`).
-  The real image builds, loads the model and answers `/predict`, but is **not
-  usable for measurements yet** (counter per worker, see below).
+  The real image passes the whole contract, counter included (see below).
 - `scripts/contract_check.sh <url> [payload]`: the contract below, checked
   automatically (exit 1 at the first deviation). Run it after every backend or
   model change.
@@ -33,12 +32,12 @@ Checked on this PC with `SERVICE_IMAGE=real ./scripts/deploy.sh C1` and
 | `GET /metrics` exposes `inference_duration_seconds` | pass (through a 307 from `/metrics/`) |
 | `POST /predict` 200 with `payloads/real.validation.json` | pass |
 | 200 concurrent requests, all 200 | pass |
-| `inference_duration_seconds_count` aggregated over the 2 workers | **fail**: scrapes return 99 or 104 (one worker each) after 203 requests |
+| `inference_duration_seconds_count` aggregated over the 2 workers | pass (2026-12-30, `customs-risk-api-real:1.0`, C1 limits: 201 on 10/10 scrapes) |
 | C1 memory (`memory_check.sh`): no OOM, working set < 90 % of 2 GB | pass (882 MB working set, 1170 MB start-up peak) |
 
 ## Checklist for the backend owner (`api/`)
 
-- [ ] `/metrics` in **multiprocess mode** when `PROMETHEUS_MULTIPROC_DIR` is
+- [x] (done in `73ad0b5`) `/metrics` in **multiprocess mode** when `PROMETHEUS_MULTIPROC_DIR` is
       set (the images and the VM unit set it), default registry otherwise (so
       the unit tests keep working):
       ```python
@@ -130,6 +129,7 @@ Checked on this PC with `SERVICE_IMAGE=real ./scripts/deploy.sh C1` and
 ./scripts/contract_check.sh http://localhost:8000        # API contract (payload as 2nd argument for the real API)
 cd observer && ./render_targets.sh && docker compose up -d   # observer PC
 PROM=http://localhost:9090 ../scripts/check_targets.sh   # observer: all targets up
+./check_session.sh                                       # observer: declared ARM and CONFIG = what really runs
 ```
 
 Every script exits `1` on failure: do not measure if one fails.
@@ -156,14 +156,14 @@ avg_over_time(sum(rate(container_cpu_usage_seconds_total{name="ai-service"}[30s]
 max_over_time(sum(container_memory_working_set_bytes{name="ai-service"} and on(id) topk(1, container_start_time_seconds{name="ai-service"}))[5m:5s])
 
 # Mean throughput (req/s) over the run
-sum(increase(inference_duration_seconds_count{job="ai-service"}[5m])) / 300
+sum(increase(inference_duration_seconds_count{job="ai-service",arm!="vm"}[5m])) / 300
 
 # Server-side P95 inference latency (ms) over the run (0.50 / 0.99 for P50 / P99)
-1000 * histogram_quantile(0.95, sum by (le) (increase(inference_duration_seconds_bucket{job="ai-service"}[5m])))
+1000 * histogram_quantile(0.95, sum by (le) (increase(inference_duration_seconds_bucket{job="ai-service",arm!="vm"}[5m])))
 ```
 
 `increase()` extrapolates to the window edges (a few % of error). For an exact
-request count, take `sum(inference_duration_seconds_count{job="ai-service"})`
+request count, take `sum(inference_duration_seconds_count{job="ai-service",arm!="vm"})`
 at the end of the window minus its value at the start (query with `time=`).
 VM arm: use the queries of the dashboard row "VM arm" (README §7).
 

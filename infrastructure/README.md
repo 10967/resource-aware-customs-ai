@@ -24,8 +24,7 @@ configuration and checks that the limits and the monitoring are effective.
 > - `mock` (**default**, `mock-api/`): simulates CPU work and returns random
 >   predictions (every response carries `"mock": true`);
 > - `real`: the backend `api/` with the trained model `models/model.joblib`.
->   Not yet usable for measurements: its `/metrics` is not aggregated over the
->   workers (see [§10](#10-the-real-api-and-model)).
+>   Required for measurements (see [§10](#10-the-real-api-and-model)).
 
 Three ways to run it:
 
@@ -115,7 +114,7 @@ Switch configuration (the API container is recreated, monitoring keeps running):
 |---|---|---|
 | API | http://localhost:8000 | `POST /predict` (JSON below), interactive docs at `/docs` |
 | Health | http://localhost:8000/health | mock: `{"status":"ok"}`; real: `{"status":"healthy",...,"model_status":"loaded"}` |
-| API metrics | http://localhost:8000/metrics/ | Prometheus format (mock: aggregated over all workers; real: not yet, §10) |
+| API metrics | http://localhost:8000/metrics/ | Prometheus format (aggregated over all workers, mock and real) |
 | Prometheus | http://localhost:9090 | targets page: http://localhost:9090/targets |
 | Grafana | http://localhost:3000 | login `admin`, password from `infrastructure/.env` (single machine) or `observer/.env`. Dashboard: http://localhost:3000/d/customs-risk-infra |
 | cAdvisor | http://localhost:8080/containers/ | raw container metrics |
@@ -193,7 +192,8 @@ These are exactly the queries of the Grafana dashboard. `$config` is the
 dashboard variable: replace it with `C1`…`C4`, or `.*` for any configuration.
 Every query keeps only the **current** ai-service container (the one with the
 newest start time), so values are never doubled by the series of a container
-that was just replaced.
+that was just replaced. `arm!="vm"` keeps the VM requests out of the container
+panels, and also matches the single-machine mode, which has no `arm` label.
 
 ```promql
 # Q0 — Active configuration (label container_label_experiment_config)
@@ -212,14 +212,30 @@ container_memory_working_set_bytes{name="ai-service"} and on(id) (topk(1, contai
 container_spec_memory_limit_bytes{name="ai-service"} and on(id) (topk(1, container_start_time_seconds{name="ai-service"}) and on(id) container_start_time_seconds{name="ai-service",container_label_experiment_config=~"$config"})
 
 # Q5 — Workload (requests / s)
-sum(rate(inference_duration_seconds_count{job="ai-service"}[30s])) and on() (topk(1, container_start_time_seconds{name="ai-service"}) and on(id) container_start_time_seconds{name="ai-service",container_label_experiment_config=~"$config"})
+sum(rate(inference_duration_seconds_count{job="ai-service",arm!="vm"}[30s])) and on() (topk(1, container_start_time_seconds{name="ai-service"}) and on(id) container_start_time_seconds{name="ai-service",container_label_experiment_config=~"$config"})
 
 # Q6 — Inference latency (ms): P50 shown, use 0.95 and 0.99 for P95 / P99
-1000 * histogram_quantile(0.50, sum by (le) (rate(inference_duration_seconds_bucket{job="ai-service"}[30s]))) and on() (topk(1, container_start_time_seconds{name="ai-service"}) and on(id) container_start_time_seconds{name="ai-service",container_label_experiment_config=~"$config"})
+1000 * histogram_quantile(0.50, sum by (le) (rate(inference_duration_seconds_bucket{job="ai-service",arm!="vm"}[30s]))) and on() (topk(1, container_start_time_seconds{name="ai-service"}) and on(id) container_start_time_seconds{name="ai-service",container_label_experiment_config=~"$config"})
 
 # Q7 — CPU throttling (ratio)
 rate(container_cpu_cfs_throttled_periods_total{name="ai-service"}[30s]) / rate(container_cpu_cfs_periods_total{name="ai-service"}[30s]) and on(id) (topk(1, container_start_time_seconds{name="ai-service"}) and on(id) container_start_time_seconds{name="ai-service",container_label_experiment_config=~"$config"})
 ```
+
+Allocated, consumed, working set, peak (do not mix them in the analysis):
+
+| Term | Container arm | VM arm |
+|---|---|---|
+| **Allocated** (ceiling of the profile) | Q2 (cores), Q4 (bytes) | vCPU and static RAM set in the hypervisor; `node_memory_MemTotal_bytes` is a little lower (kernel) |
+| **Consumed CPU** | Q1 | `namedprocess_namegroup_cpu_seconds_total` (service only) |
+| **Memory in use** | Q3, working set: cgroup usage minus inactive page cache | service: resident memory of the processes; whole guest: `MemTotal - MemAvailable` |
+| **Peak** | `max_over_time` of Q3 over the run ([HANDOVER.md](HANDOVER.md)) | `max_over_time` of the same VM series |
+
+The working set and the resident memory are not the same quantity: the first
+includes active page cache and kernel memory of the cgroup, the second counts
+the pages shared by the workers once per process. Name the metric used in every
+comparison of the two arms. In the container the limit applies to the service
+alone; in the VM the same RAM also holds the guest OS. A peak read from
+Prometheus is the highest of the 5 s samples: shorter peaks are missed.
 
 Reading notes:
 - In C1–C4 the CPU quota equals the number of cores in the cpuset (1 vCPU on
@@ -245,15 +261,15 @@ Grafana → dashboard **Customs Risk AI - Infrastructure** (refresh 5 s, last
 
 ```promql
 # VM - Service CPU (cores), process-exporter
-sum(rate(namedprocess_namegroup_cpu_seconds_total{groupname="ai-service"}[30s]))
+sum by (config) (rate(namedprocess_namegroup_cpu_seconds_total{groupname="ai-service"}[30s]))
 # VM - Service resident memory (MB), process-exporter
-sum(namedprocess_namegroup_memory_bytes{groupname="ai-service",memtype="resident"}) / 1048576
+sum by (config) (namedprocess_namegroup_memory_bytes{groupname="ai-service",memtype="resident"}) / 1048576
 # VM - Guest memory used (MB), node_exporter
 (node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) / 1048576
 # VM - Workload (requests / s), API
-sum(rate(inference_duration_seconds_count{job="ai-service",arm="vm"}[30s]))
+sum by (config) (rate(inference_duration_seconds_count{job="ai-service",arm="vm"}[30s]))
 # VM - Inference latency P95 (ms), API
-1000 * histogram_quantile(0.95, sum by (le) (rate(inference_duration_seconds_bucket{job="ai-service",arm="vm"}[30s])))
+1000 * histogram_quantile(0.95, sum by (le, config) (rate(inference_duration_seconds_bucket{job="ai-service",arm="vm"}[30s])))
 ```
 
 In the VM arm the container panels stay empty (there is no container), and in
@@ -278,7 +294,7 @@ All scripts are in `scripts/`, can be run from any directory, and return
 about 2 s, so with an interval of 1 s the effective sampling is ~one line every
 3 s. Its `cpu_percent` is relative to one core (100 % = 1 core).
 
-Other scripts: `observer/render_targets.sh` ([§13](#13-two-machines-the-observer)),
+Other scripts: `observer/render_targets.sh`, `observer/check_session.sh` ([§13](#13-two-machines-the-observer)),
 `vm/setup_vm.sh`, `vm/vbox_resize.sh`, `vm/hyperv_resize.ps1` ([§14](#14-vm-arm)).
 
 ## 9. Custom ports
@@ -322,13 +338,12 @@ What `Dockerfile.real` adds:
   healthy only when `"model_status":"loaded"`; `deploy.sh` and `reset.sh` wait
   for the same condition.
 
-**Status (contract check on this PC, C1):** `/health`, `/metrics`, `/predict`
-and the image pass; the **counter check fails**: each scrape returns the
-`inference_duration_seconds_count` of one worker only (99 or 104 after 203
-requests), because the backend's `/metrics` serves the default registry instead
-of a `MultiProcessCollector`. Until the backend is fixed, Q5/Q6 of the
-dashboard are wrong for the real API: **do not measure with it**. The required
-changes are listed in [HANDOVER.md](HANDOVER.md).
+**Status (contract check, 2026-12-30):** `customs-risk-api-real:1.0` with the
+C1 limits passes every check, including the counter aggregated over the 2
+workers (`inference_duration_seconds_count` = 201 on 10/10 scrapes: 1 + 200
+requests). The backend serves `/metrics` in multiprocess mode since `73ad0b5`;
+images built from an older `api/` fail this check. Run it again after every
+rebuild.
 
 Payloads (`payloads/`):
 
@@ -365,7 +380,7 @@ with a start-up peak of 1170 MB (cgroup `memory.peak`, page cache included).
 | `infrastructure/.env is missing` / `required variable GRAFANA_ADMIN_PASSWORD is missing` | `cp .env.example .env` in `infrastructure/`, set the password |
 | Grafana refuses the password of `.env` | The `grafana-data` volume was created earlier and keeps its first password (`admin` before this change). Log in with it and change it in Grafana |
 | Build of the real image: `models/model.joblib is a Git LFS pointer` | The model was not fetched: copy the verified file from another PC (§15), or `git lfs pull` once if your group's LFS quota allows it |
-| `contract_check.sh`: `counter is not aggregated over the Uvicorn workers` | The API's `/metrics` is not in multiprocess mode: expected with the current backend (§10); do not measure with this image |
+| `contract_check.sh`: `counter is not aggregated over the Uvicorn workers` | The API's `/metrics` is not in multiprocess mode: the image was built from an `api/` older than `73ad0b5` (§10). Rebuild it; do not measure with this image |
 | `/predict` of the real API returns 422 `Missing required features` | The payload lacks some of the 16 `input_columns`: start from `payloads/real.validation.json` |
 
 ## 12. Known limitations
@@ -373,8 +388,6 @@ with a start-up peak of 1170 MB (cgroup `memory.peak`, page cache included).
 - **The default API is a mock**: its predictions are random and its "inference"
   is a synthetic CPU loop. Mock results validate the pipeline only and **must
   not be reported** as results of the project.
-- **The real API is not ready for measurements**: its `/metrics` is per worker
-  (§10). Measurements made on it on this PC are validation tests, not results.
 - **Single-machine mode**: everything runs in one Docker VM; Locust runs on
   the same machine and consumes CPU outside the containers' limits. Use the
   two-machine mode (§13) for measurements.
@@ -403,28 +416,49 @@ MONITORING=none ./scripts/deploy.sh C1
 **Observer PC** (from `infrastructure/observer/`):
 
 ```bash
-cp .env.example .env        # then edit SERVICE_IP, ARM, GRAFANA_ADMIN_PASSWORD
+cp .env.example .env        # then edit SERVICE_IP, ARM, CONFIG, GRAFANA_ADMIN_PASSWORD
 ./render_targets.sh         # generates prometheus.yml (not committed)
 docker compose up -d        # Prometheus :9090 + Grafana :3000
 PROM=http://localhost:9090 ../scripts/check_targets.sh
+./check_session.sh          # declared ARM and CONFIG = what really runs
 ```
 
 | `.env` key | Meaning |
 |---|---|
 | `SERVICE_IP` | IP of the service PC (container arm) or of the VM (VM arm) |
 | `ARM` | `container` (scrapes :8000 and cAdvisor :8080) or `vm` (scrapes :8000, node_exporter :9100, process-exporter :9256) |
+| `CONFIG` | profile deployed on the service: `C1` … `C4` |
 | `GRAFANA_ADMIN_PASSWORD` | Grafana `admin` password, applied when the Grafana volume is first created |
 | `PROM_PORT`, `GRAFANA_PORT` | ports published on the observer (9090, 3000) |
 
-Every scraped series carries the label `arm="container"` or `arm="vm"`.
+Every scraped series carries the label `arm="container"` or `arm="vm"`. The
+label `config` (`C1` … `C4`) is on:
+- the API, node_exporter and process-exporter series: value of `CONFIG`,
+  declared in `.env`;
+- the cAdvisor series of `ai-service` only: read from the label of the deployed
+  container, so it cannot be mis-declared.
+
+`check_session.sh` compares the declared profile with the CPU and memory really
+applied, and exits 1 if they differ. Run it before every campaign. It also prints
+the number of predictions already made, for information: 0 is not a failure.
+
+cAdvisor exports **every** container of the service PC, other projects included.
+Always filter with `name="ai-service"`, as the dashboard does.
+`http_request_duration_seconds_count` also counts `/health` and `/metrics/`:
+filter it with `endpoint="/predict"`.
 The observer's Grafana uses the same provisioning as §7 (datasource
 `http://prometheus:9090`, dashboard `customs-risk-infra`).
 
-Switch arm or service IP between sessions:
+Switch arm, profile or service IP between sessions: edit `.env`, then
 
 ```bash
-ARM=vm ./render_targets.sh && docker compose restart prometheus
+./render_targets.sh && docker compose restart prometheus
+./check_session.sh          # wait ~30 s after the restart
 ```
+
+(`restart`, not a configuration reload: the rendered file replaces the one
+mounted in the container.) For up to 5 min, instant queries can still return the
+series of the previous session: filter with `arm` and `config`.
 
 Stop the observer: `docker compose down` (data volumes are kept).
 
@@ -441,6 +475,16 @@ invalid. Save CSV files and screenshots under `results/raw/` (not committed).
 Same API code, same Python minor version (3.11) and 2 workers as the container
 arm. Use Hyper-V (Windows Pro/Education/Enterprise) or VirtualBox (Windows
 Home, Linux), the same on both service PCs; stop Docker Desktop first.
+
+The two arms run **one after the other**, never together:
+
+| Step | Container arm | VM arm |
+|---|---|---|
+| 1. Stop the other arm | shut the VM down | `docker compose stop ai-service cadvisor` (this project only), or quit Docker Desktop, which also stops the containers of **every other project** |
+| 2. Apply the profile | `SERVICE_IMAGE=real MONITORING=none ./scripts/deploy.sh C1` | `.\hyperv_resize.ps1 -Cpu 1 -MemGB 2` |
+| 3. Check on the service | `./scripts/verify_limits.sh` | `nproc`, `free -m`, `systemctl status g7-ai-real` |
+| 4. Observer `.env` | `ARM=container`, `SERVICE_IP=<PC1>`, `CONFIG=C1` | `ARM=vm`, `SERVICE_IP=<VM>`, `CONFIG=C1` |
+| 5. Observer | render, restart Prometheus, `check_targets.sh`, `check_session.sh` | same |
 
 1. Create the VM `g7-ai-vm`: Ubuntu Server 22.04 LTS, 25 GB disk, **static
    memory**, network = external switch (Hyper-V) or bridged adapter
@@ -464,8 +508,9 @@ Home, Linux), the same on both service PCs; stop Docker Desktop first.
    - VirtualBox: `./vbox_resize.sh 2 4` (C4)
 
    C1: 1 vCPU / 2 GB, C2: 2 / 2, C3: 1 / 4, C4: 2 / 4. Dynamic memory stays off.
-4. Inside the VM, check `nproc` and `free -m`; on the observer set `ARM=vm`
-   and `SERVICE_IP=<VM IP>`, render, start, `check_targets.sh`.
+4. Inside the VM, check `nproc` and `free -m`; on the observer set `ARM=vm`,
+   `SERVICE_IP=<VM IP>` and `CONFIG`, render, start, `check_targets.sh`,
+   `check_session.sh`.
 5. Guest overhead, per configuration (record the values in `docs/versions.md`):
    `sudo systemctl stop g7-ai; free -m` then
    `sudo systemctl start g7-ai; sleep 30; free -m` (`g7-ai-real` for the real API).
