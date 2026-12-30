@@ -75,14 +75,21 @@ equal "target ai-service up, labels arm=${ARM} config=${CONFIG}" 1 "$(query "sum
 if [ "$ARM" = "container" ]; then
     equal "target cadvisor up" 1 "$(query 'sum(up{job="cadvisor",arm="container"})')"
 
-    # Newest container only: the series of a replaced one last up to 5 min
+    # Asked to Prometheus itself, not to the series: real duplicate targets only
+    equal "cAdvisor scraped once" 1 \
+        "$(curl -fsS --max-time 10 "${PROM}/api/v1/targets?state=active" \
+            | grep -oE '"scrapeUrl":"[^"]*:8080/metrics"' | wc -l | tr -d ' ' || true)"
+
+    # Newest container only: the series of a replaced one last up to 5 min.
+    # "max by (id)" counts a container once: after a new prometheus.yml, its old
+    # series (other labels, same id) also last up to 5 min next to the new ones
     NEW='and on(id) topk(1, container_start_time_seconds{name="ai-service"})'
     equal "profile label of the deployed container is ${CONFIG}" 1 \
-        "$(query "count(container_start_time_seconds{name=\"ai-service\",container_label_experiment_config=\"${CONFIG}\"} ${NEW})")"
+        "$(query "count(max by (id) (container_start_time_seconds{name=\"ai-service\",container_label_experiment_config=\"${CONFIG}\"} ${NEW}))")"
     equal "CPU limit (cores)" "$EXP_CPU" \
-        "$(query "sum(container_spec_cpu_quota{name=\"ai-service\"} / container_spec_cpu_period{name=\"ai-service\"} ${NEW})")"
+        "$(query "sum(max by (id) (container_spec_cpu_quota{name=\"ai-service\"} / container_spec_cpu_period{name=\"ai-service\"} ${NEW}))")"
     equal "memory limit (bytes)" "$EXP_BYTES" \
-        "$(query "sum(container_spec_memory_limit_bytes{name=\"ai-service\"} ${NEW})")"
+        "$(query "sum(max by (id) (container_spec_memory_limit_bytes{name=\"ai-service\"} ${NEW}))")"
 
     # Label "config" added by Prometheus (metric_relabel_configs of prometheus.yml)
     CT="name=\"ai-service\",arm=\"container\",config=\"${CONFIG}\""
